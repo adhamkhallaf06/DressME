@@ -35,3 +35,4 @@ with 3 outfits each. It runs once after each upload batch, edit or delete.
 
 ## Cost
 Haiku 5.5 costs $0.10 per 1M input tokens and $0.50 per 1M output tokens. Tagging a photo and asking for outfits each cost a small fraction of a cent. For smarter styling, set `DRESSME_MODEL=claude-sonnet-5-5` in `.env`.
+# DressME
