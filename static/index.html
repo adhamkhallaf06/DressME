@@ -2,65 +2,190 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DressMe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193d33">
+  <meta name="description" content="Snap your clothes. Get outfits for the weather and wherever you're headed.">
+  <title>dressme · Good clothes. New outfits.</title>
+  <link rel="icon" href="/static/icon.svg">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>DressMe</h1>
-    <nav>
-      <button class="tab active" data-view="dress">Get dressed</button>
-      <button class="tab" data-view="closet">Closet</button>
-      <button class="tab" data-view="upload">Add clothes</button>
-    </nav>
-  </header>
+  <main class="studio">
+    <header class="site-header">
+      <a class="brand" href="#" data-go="today">
+        <span class="brand-icon"><i data-lucide="shirt"></i></span>
+        dress<span class="brand-dot">·</span>me<span class="brand-period">.</span>
+      </a>
+      <button class="companion-pill" id="weather-chip" type="button" aria-label="Change city">
+        <i data-lucide="map-pin"></i><span id="wx-text">Set your city</span>
+      </button>
+    </header>
 
-  <main>
-    <p id="library-note" class="muted"></p>
-    <section id="view-dress" class="view active">
-      <form id="dress-form" class="card">
-        <label>Where are you going?
-          <input id="occasion" required placeholder="e.g. office, dinner date, hiking, wedding">
-        </label>
-        <div class="quick">
-          <button type="button" data-occ="work">Work</button>
-          <button type="button" data-occ="casual">Casual</button>
-          <button type="button" data-occ="date">Date</button>
-          <button type="button" data-occ="gym">Gym</button>
-          <button type="button" data-occ="formal">Formal</button>
+    <div class="studio-layout">
+      <aside class="studio-side">
+        <span class="eyebrow">YOUR WARDROBE</span>
+        <h2 id="greeting">Good morning</h2>
+        <nav class="side-nav" aria-label="Sections">
+          <button class="tab active" data-view="today"><i data-lucide="sun"></i> Today's looks</button>
+          <button class="tab" data-view="closet"><i data-lucide="shirt"></i> Closet <b class="nav-count" id="nav-count"></b></button>
+          <button class="tab" data-view="add"><i data-lucide="camera"></i> Add clothes</button>
+        </nav>
+        <div class="side-bottom">
+          <i data-lucide="sparkles"></i>
+          <p>Good clothes.<br>New outfits.</p>
+          <small>Every look is built only from pieces you already own.</small>
         </div>
-        <label>City
-          <input id="city" placeholder="e.g. Chicago">
-        </label>
-        <label>Anything else? <span class="muted">(optional)</span>
-          <input id="notes" placeholder="e.g. lots of walking, want to wear my green jacket">
-        </label>
-        <button type="submit" class="primary">Dress me</button>
-      </form>
-      <div id="weather"></div>
-      <div id="outfits"></div>
-    </section>
+      </aside>
 
-    <section id="view-closet" class="view">
-      <p id="closet-empty" class="muted hidden">Your closet is empty. Add some clothes first.</p>
-      <div id="closet" class="grid"></div>
-    </section>
+      <section class="studio-main">
+        <div id="library-note" class="loading-banner hidden" role="status"></div>
 
-    <section id="view-upload" class="view">
-      <form id="upload-form" class="card">
-        <p>Take photos of one item each, laid flat or on a hanger, with good light.</p>
-        <input id="files" type="file" accept="image/*" multiple required>
-        <button type="submit" class="primary">Upload &amp; tag</button>
-      </form>
-      <div id="upload-status"></div>
-    </section>
+        <!-- TODAY -->
+        <section id="view-today" class="view active" aria-labelledby="today-title">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow"><span class="live-dot"></span><span id="date-line"></span></span>
+              <h1 id="today-title">What's the <em>plan</em> today?</h1>
+              <p>Tell us where you're headed. We'll dress you for the weather.</p>
+            </div>
+            <span class="round-icon"><i data-lucide="sparkles"></i></span>
+          </div>
+
+          <section class="store-hero" aria-label="Today's weather">
+            <div class="store-monogram" id="wx-mono">–</div>
+            <div class="store-hero-copy">
+              <span class="eyebrow"><span class="live-dot"></span><span id="wx-place">TODAY'S WEATHER</span></span>
+              <h1 id="wx-title">Where are you today?</h1>
+              <p id="wx-tip">Add your city and every look will match the forecast.</p>
+              <div class="store-details" id="wx-details"></div>
+              <form id="city-form" class="new-store hidden">
+                <label class="sr-only" for="city">City</label>
+                <input id="city" placeholder="Your city" autocomplete="address-level2" maxlength="80">
+                <button class="button primary">Update</button>
+                <button type="button" class="text-link" id="city-cancel">Cancel</button>
+              </form>
+              <button class="text-link" id="city-edit" type="button"><i data-lucide="map-pin"></i> Change city</button>
+            </div>
+            <div class="store-flower" id="wx-flower" aria-hidden="true"><i data-lucide="cloud-sun"></i></div>
+          </section>
+
+          <nav class="store-switcher" aria-label="Occasions">
+            <span class="eyebrow">WHERE TO?</span>
+            <div class="store-chips" id="occasions">
+              <button class="store-chip" data-occ="work"><span class="chip-monogram"><i data-lucide="briefcase"></i></span><span>Work<small>Office ready</small></span></button>
+              <button class="store-chip" data-occ="casual"><span class="chip-monogram"><i data-lucide="coffee"></i></span><span>Casual<small>Errands &amp; hangs</small></span></button>
+              <button class="store-chip" data-occ="date"><span class="chip-monogram"><i data-lucide="wine"></i></span><span>Date<small>Dinner &amp; drinks</small></span></button>
+              <button class="store-chip" data-occ="gym"><span class="chip-monogram"><i data-lucide="dumbbell"></i></span><span>Gym<small>Move freely</small></span></button>
+              <button class="store-chip" data-occ="formal"><span class="chip-monogram"><i data-lucide="gem"></i></span><span>Formal<small>Dress it up</small></span></button>
+              <button class="store-chip add" data-occ="custom"><i data-lucide="plus"></i> Somewhere else</button>
+            </div>
+            <form id="custom-form" class="new-store custom hidden">
+              <label class="sr-only" for="occasion">Where are you headed?</label>
+              <input id="occasion" placeholder="Hiking, wedding, airport…" maxlength="100">
+              <label class="sr-only" for="notes">Anything else?</label>
+              <input id="notes" placeholder="Anything else? (optional)" maxlength="200">
+              <button class="button primary">Dress me <i data-lucide="arrow-right"></i></button>
+              <button type="button" class="text-link" id="custom-cancel">Cancel</button>
+            </form>
+          </nav>
+
+          <div id="dress-status"></div>
+          <div id="looks" class="looks" aria-live="polite"></div>
+
+          <div class="helper-row">
+            <span><i data-lucide="check"></i> Only pieces you own</span>
+            <span><i data-lucide="thermometer"></i> Dressed for today's weather</span>
+            <span><i data-lucide="sparkles"></i> Saved looks load instantly</span>
+          </div>
+        </section>
+
+        <!-- CLOSET -->
+        <section id="view-closet" class="view" aria-labelledby="closet-title">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">YOUR COLLECTION</span>
+              <h1 id="closet-title">Everything you <em>own.</em></h1>
+              <p>AI made a first pass. Tap any piece to make the final call.</p>
+            </div>
+            <button class="button primary" data-go="add"><i data-lucide="plus"></i> Add clothes</button>
+          </div>
+
+          <div class="stats" id="stats">
+            <div><span>Pieces</span><strong id="stat-pieces">0<small> pieces</small></strong></div>
+            <div><span>Warm layers</span><strong id="stat-warm">0<small> layers</small></strong></div>
+            <div><span>Saved looks</span><strong id="stat-looks">0<small> outfits</small></strong></div>
+          </div>
+
+          <div class="shop-tools">
+            <div class="categories" id="filters"></div>
+            <label class="search-box">
+              <i data-lucide="search"></i>
+              <span class="sr-only">Search your closet</span>
+              <input id="search" type="search" placeholder="Search colors, pieces, fabrics">
+            </label>
+          </div>
+          <div class="shop-subhead"><span id="showing"></span></div>
+          <div id="closet" class="product-grid"></div>
+        </section>
+
+        <!-- ADD -->
+        <section id="view-add" class="view" aria-labelledby="add-title">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">A LITTLE HELP FROM AI</span>
+              <h1 id="add-title">Grow your <em>wardrobe.</em></h1>
+              <p>We'll name and tag every piece. You always have the final say.</p>
+            </div>
+            <span class="round-icon"><i data-lucide="camera"></i></span>
+          </div>
+
+          <div class="capture-panel" id="dropzone">
+            <div class="capture-copy">
+              <span class="mini-pill"><i data-lucide="camera"></i> FROM PHOTO TO CLOSET</span>
+              <h2>Got a few<br><em>good pieces?</em></h2>
+              <p>One item per photo, in good light. We'll handle names, colors and warmth. You take it from there.</p>
+              <button class="button primary" id="pick" type="button"><i data-lucide="camera"></i> Add photos</button>
+              <span class="secondary-action"><i data-lucide="image-plus"></i> or drop several photos here</span>
+              <input id="files" type="file" accept="image/*" multiple hidden>
+            </div>
+            <div class="capture-picture">
+              <img src="/static/closet.svg" alt="Illustration of a clothing rail with shirts, a sweater, a coat and a dress">
+              <span class="illustration-label">Make room for something new</span>
+            </div>
+          </div>
+
+          <div id="add-result"></div>
+          <div id="queue" class="draft-grid"></div>
+
+          <div class="helper-row">
+            <span><i data-lucide="check"></i> You confirm every tag</span>
+            <span><i data-lucide="shirt"></i> One piece per photo</span>
+            <span><i data-lucide="sparkles"></i> Looks refresh as your closet grows</span>
+          </div>
+        </section>
+
+        <footer>
+          <a class="brand" href="#" data-go="today"><span class="brand-icon"><i data-lucide="shirt"></i></span>dress<span class="brand-dot">·</span>me<span class="brand-period">.</span></a>
+          <p>Good clothes. New outfits.</p>
+          <span><i data-lucide="leaf"></i> Wear more of what you own.</span>
+        </footer>
+      </section>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Sections">
+      <button class="tab active" data-view="today"><i data-lucide="sun"></i><span>Today</span></button>
+      <button class="tab scan" data-view="add" aria-label="Add clothes"><i data-lucide="camera"></i></button>
+      <button class="tab" data-view="closet"><i data-lucide="shirt"></i><span>Closet</span></button>
+    </nav>
   </main>
 
-  <dialog id="edit-dialog">
-    <form id="edit-form" method="dialog"></form>
-  </dialog>
+  <div class="modal-backdrop hidden" id="drawer-backdrop">
+    <aside class="cart-panel" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title"></aside>
+  </div>
 
-  <script src="/static/app.js"></script>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
