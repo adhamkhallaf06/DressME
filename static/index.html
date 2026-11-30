@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DressMe</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <h1>DressMe</h1>
+    <nav>
+      <button class="tab active" data-view="dress">Get dressed</button>
+      <button class="tab" data-view="closet">Closet</button>
+      <button class="tab" data-view="upload">Add clothes</button>
+    </nav>
+  </header>
+
+  <main>
+    <p id="library-note" class="muted"></p>
+    <section id="view-dress" class="view active">
+      <form id="dress-form" class="card">
+        <label>Where are you going?
+          <input id="occasion" required placeholder="e.g. office, dinner date, hiking, wedding">
+        </label>
+        <div class="quick">
+          <button type="button" data-occ="work">Work</button>
+          <button type="button" data-occ="casual">Casual</button>
+          <button type="button" data-occ="date">Date</button>
+          <button type="button" data-occ="gym">Gym</button>
+          <button type="button" data-occ="formal">Formal</button>
+        </div>
+        <label>City
+          <input id="city" placeholder="e.g. Chicago">
+        </label>
+        <label>Anything else? <span class="muted">(optional)</span>
+          <input id="notes" placeholder="e.g. lots of walking, want to wear my green jacket">
+        </label>
+        <button type="submit" class="primary">Dress me</button>
+      </form>
+      <div id="weather"></div>
+      <div id="outfits"></div>
+    </section>
+
+    <section id="view-closet" class="view">
+      <p id="closet-empty" class="muted hidden">Your closet is empty. Add some clothes first.</p>
+      <div id="closet" class="grid"></div>
+    </section>
+
+    <section id="view-upload" class="view">
+      <form id="upload-form" class="card">
+        <p>Take photos of one item each, laid flat or on a hanger, with good light.</p>
+        <input id="files" type="file" accept="image/*" multiple required>
+        <button type="submit" class="primary">Upload &amp; tag</button>
+      </form>
+      <div id="upload-status"></div>
+    </section>
+  </main>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form" method="dialog"></form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

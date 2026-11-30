@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+anthropic>=2.14
+httpx
+pydantic>=2
+python-multipart
+pillow
+python-dotenv
+pytest
