@@ -13,5 +13,10 @@ DB_PATH = DATA_DIR / "dressme.db"
 MODEL = os.getenv("DRESSME_MODEL", "claude-haiku-5-5")
 DEFAULT_CITY = os.getenv("DEFAULT_CITY", "")
 TEMP_UNIT = os.getenv("TEMP_UNIT", "fahrenheit")  # "fahrenheit" or "celsius"
+# When set, every page and API call requires this password (any username).
+PASSWORD = os.getenv("DRESSME_PASSWORD", "")
+# Cut each uploaded piece out and put it on a plain white background (runs locally via rembg).
+REMOVE_BG = os.getenv("DRESSME_REMOVE_BG", "1").lower() not in ("0", "false", "no", "off")
+BG_MODEL = os.getenv("DRESSME_BG_MODEL", "isnet-general-use")
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

@@ -205,7 +205,9 @@ svg.lucide { flex-shrink: 0; }
 .item-art.peach { background: #ece0d7; } .item-art.peach svg { stroke: #a27357; }
 .item-art.sage { background: #e0e5d8; }
 .item-art > span { position: absolute; bottom: 9px; left: 12px; font-size: 8px; color: #6a7467; opacity: .7; }
-.item-art.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+/* Photos are cut out onto white, so show the whole piece on a white tile instead of cropping it. */
+.item-art.photo { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.item-art.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .4s; mix-blend-mode: multiply; }
 .item-art.photo > span { background: #ffffffe0; padding: 4px 7px; border-radius: 4px; z-index: 1; }
 .look:hover .item-art img, .product-card:hover .item-art img { transform: scale(1.03); }
 

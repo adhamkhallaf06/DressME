@@ -425,7 +425,7 @@ async function upload(files) {
     const card = cards[n];
     card.classList.add("working");
     $(".card-meta span", card).textContent = "Tagging";
-    $(".confidence", card).textContent = "Reading colors, fabric and warmth…";
+    $(".confidence", card).textContent = "Cleaning up the background and reading colors…";
     const fd = new FormData();
     fd.append("files", files[n]);
     try {
@@ -433,6 +433,10 @@ async function upload(files) {
       closet = [item, ...closet.filter((c) => c.id !== item.id)];
       card.className = "draft-card";
       card.dataset.draft = item.id;
+      const preview = $("figure img", card), local = preview.src;
+      preview.src = item.image_url; // the cleaned, white-background version
+      preview.onload = () => URL.revokeObjectURL(local);
+      $("figure span", card).textContent = "Background removed";
       $(".card-meta", card).innerHTML = `<span>${esc(item.tags.category)}</span>
         <button class="icon-button" data-edit="${item.id}" aria-label="Refine ${esc(item.tags.subcategory)}">${icon("pencil")}</button>`;
       $("strong", card).textContent = item.tags.subcategory;

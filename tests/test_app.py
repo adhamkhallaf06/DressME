@@ -112,3 +112,53 @@ def test_outfits_endpoint(monkeypatch):
 def test_outfits_needs_items():
     r = client.post("/api/outfits", json={"occasion": "work"})
     assert r.status_code == 400
+
+
+def test_password_gate(monkeypatch):
+    import base64
+    from fastapi.testclient import TestClient
+    from app import config
+    from app.main import app
+
+    c = TestClient(app)
+    monkeypatch.setattr(config, "PASSWORD", "")
+    assert c.get("/api/config").status_code == 200
+
+    monkeypatch.setattr(config, "PASSWORD", "s3cret")
+    r = c.get("/api/config")
+    assert r.status_code == 401 and "Basic" in r.headers["www-authenticate"]
+    bad = base64.b64encode(b"me:nope").decode()
+    assert c.get("/api/config", headers={"Authorization": f"Basic {bad}"}).status_code == 401
+    good = base64.b64encode(b"anyone:s3cret").decode()
+    assert c.get("/api/config", headers={"Authorization": f"Basic {good}"}).status_code == 200
+    assert c.get("/static/app.js", headers={"Authorization": f"Basic {good}"}).status_code == 200
+
+
+def test_place_on_white_centers_piece():
+    from PIL import Image, ImageDraw
+    cut = Image.new("RGBA", (400, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(cut).rectangle([50, 40, 149, 239], fill=(200, 30, 30, 255))  # 100x200 piece
+    out = images.place_on_white(cut)
+    assert out.mode == "RGB" and out.width == out.height
+    assert out.getpixel((2, 2)) == (255, 255, 255)
+    assert out.getpixel((out.width // 2, out.height // 2)) == (200, 30, 30)
+
+
+def test_place_on_white_nothing_found():
+    from PIL import Image
+    assert images.place_on_white(Image.new("RGBA", (100, 100), (0, 0, 0, 0))) is None
+
+
+def test_white_background_falls_back_on_error(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "REMOVE_BG", True)
+    monkeypatch.setattr(images, "_cutout", lambda img: (_ for _ in ()).throw(RuntimeError("boom")))
+    jpeg = images.normalize(make_jpeg())
+    assert images.white_background(jpeg) == jpeg
+
+
+def test_white_background_off(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "REMOVE_BG", False)
+    jpeg = images.normalize(make_jpeg())
+    assert images.white_background(jpeg) == jpeg
