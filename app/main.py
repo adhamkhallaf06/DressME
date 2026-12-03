@@ -1,4 +1,7 @@
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import base64
+import secrets
+
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -18,6 +21,26 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="DressMe", lifespan=lifespan)
 STATIC = config.ROOT / "static"
+
+
+@app.middleware("http")
+async def require_password(request: Request, call_next):
+    """HTTP Basic auth gate, on only when DRESSME_PASSWORD is set (e.g. behind a public tunnel)."""
+    if config.PASSWORD:
+        ok = False
+        header = request.headers.get("authorization", "")
+        if header.lower().startswith("basic "):
+            try:
+                _, _, given = base64.b64decode(header[6:]).decode().partition(":")
+                ok = secrets.compare_digest(given.encode(), config.PASSWORD.encode())
+            except (ValueError, UnicodeDecodeError):
+                pass
+        if not ok:
+            return Response(
+                "Password required", status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="dressme"'},
+            )
+    return await call_next(request)
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -46,7 +69,7 @@ def upload_items(files: list[UploadFile] = File(...)):
             raw = f.file.read(MAX_UPLOAD_BYTES + 1)
             if len(raw) > MAX_UPLOAD_BYTES:
                 raise images.BadImage("File is larger than 20 MB")
-            jpeg = images.normalize(raw)
+            jpeg = images.white_background(images.normalize(raw))
             tags = ai.tag_item(jpeg)
             added.append(db.add_item(images.save(jpeg), tags))
         except (images.BadImage, ai.AIError) as e:
