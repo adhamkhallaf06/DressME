@@ -93,6 +93,13 @@
           <div id="dress-status"></div>
           <div id="looks" class="looks" aria-live="polite"></div>
 
+          <section id="favorites-section" class="favorites-section hidden" aria-labelledby="fav-title">
+            <div class="shop-subhead">
+              <span class="eyebrow" id="fav-title">SAVED FAVORITES</span>
+            </div>
+            <div id="favorites" class="looks"></div>
+          </section>
+
           <div class="helper-row">
             <span><i data-lucide="check"></i> Only pieces you own</span>
             <span><i data-lucide="thermometer"></i> Dressed for today's weather</span>
@@ -125,7 +132,10 @@
               <input id="search" type="search" placeholder="Search colors, pieces, fabrics">
             </label>
           </div>
-          <div class="shop-subhead"><span id="showing"></span></div>
+          <div class="shop-subhead">
+            <span id="showing"></span>
+            <a class="text-link" href="/api/export" download="dressme-backup.zip"><i data-lucide="download"></i> Export backup</a>
+          </div>
           <div id="closet" class="product-grid"></div>
         </section>
 

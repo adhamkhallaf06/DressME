@@ -315,6 +315,19 @@ footer p { font-size: 10px; color: var(--muted); }
 footer > span { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); }
 footer > span svg { width: 15px; height: 15px; }
 
+.look-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.look [data-inspect] { cursor: pointer; }
+.favorites-section { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--line); }
+.product-card.laundry .item-art.photo img { opacity: .55; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.add-button.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.season-field { display: grid; gap: 7px; font-size: 11px; color: var(--muted); }
+.season-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.season-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 99px; background: #fff; font-size: 12px; color: var(--ink); cursor: pointer; }
+.season-pill input { margin: 0; accent-color: var(--green); }
+.review-note { justify-content: space-between; }
+.review-note .text-link { margin-left: auto; white-space: nowrap; }
+
 /* ---------- toast (mobile/App.tsx) ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;

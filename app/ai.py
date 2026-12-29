@@ -89,10 +89,9 @@ def tag_item(jpeg: bytes) -> ItemTags:
 OUTFIT_SYSTEM = (
     "You are a practical personal stylist. Build outfits ONLY from the closet items given, "
     "referenced by their id. Each outfit needs a full look: a top + bottom or a dress, plus "
-    "shoes if any are available; add outerwear when it's cold, windy or rainy, and "
+    "shoes and accessories if any are available; add outerwear when it's cold, windy or rainy, and "
     "accessories when they help. Match warmth to the feels-like temperature and formality "
     "to the occasion, and pick colors that go together. Never reuse the exact same outfit. "
-    "Return only the item ids for each outfit, with no explanation."
 )
 
 
@@ -106,7 +105,11 @@ def _clean(ids: list[int], valid: set[int]) -> list[int]:
 
 
 def suggest_outfits(
-    items: list[ClothingItem], weather: Weather | None, occasion: str, notes: str | None
+    items: list[ClothingItem],
+    weather: Weather | None,
+    occasion: str,
+    notes: str | None,
+    recent_wears: list[list[int]] | None = None,
 ) -> list[OutfitSuggestion]:
     if weather:
         w = weather
@@ -118,11 +121,17 @@ def suggest_outfits(
     else:
         weather_text = "Unknown — suggest versatile layers."
 
+    wear_text = (
+        f"Recently worn outfits (avoid repeating these): {json.dumps(recent_wears)}\n"
+        if recent_wears
+        else ""
+    )
     prompt = (
         f"Closet:\n{_closet_json(items)}\n\n"
         f"Weather today: {weather_text}\n"
         f"Where I'm going: {occasion}\n"
         + (f"Extra notes: {notes}\n" if notes else "")
+        + wear_text
         + "\nSuggest 3 different outfits."
     )
     plan: OutfitPlan = _parse(

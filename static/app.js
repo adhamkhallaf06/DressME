@@ -147,7 +147,8 @@ const skeleton = () => `<article class="look skeleton"><div class="product-image
   <div class="product-meta"><span>Look</span><span>pieces</span></div><h2>Putting a look together</h2></article>`;
 
 let dressing = 0;
-async function dress(occasion, notes = "") {
+let lastOutfits = [];
+async function dress(occasion, notes = "", refresh = false) {
   const run = ++dressing;
   const looks = $("#looks"), status = $("#dress-status");
   $(".dots")?.remove();
@@ -160,14 +161,21 @@ async function dress(occasion, notes = "") {
     const data = await api("/api/outfits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ occasion, city, notes: notes || null }),
+      body: JSON.stringify({ occasion, city, notes: notes || null, refresh }),
     });
     if (run !== dressing) return;
     if (data.weather) showWeather(data.weather);
+    lastOutfits = data.outfits;
+    data.outfits.forEach((o) => o.items.forEach((it) => {
+      const idx = closet.findIndex((c) => c.id === it.id);
+      if (idx >= 0) closet[idx] = it; else closet.push(it);
+    }));
     status.innerHTML = data.outfits.length
-      ? `<div class="review-note">${icon("sparkles")}<span>${data.source === "saved" ? "Saved looks, styled ahead of time from your closet." : "Styled by Claude, only from pieces you own."} You always have the final say.</span></div>`
+      ? `<div class="review-note">${icon("sparkles")}<span>${data.source === "saved" ? "Saved looks, styled ahead of time from your closet." : "Styled by Claude, only from pieces you own."} You always have the final say.</span>
+          <button class="text-link" id="shuffle-looks" type="button">${icon("refresh-cw")} Fresh looks</button></div>`
       : "";
-    renderLooks(data.outfits);
+    $("#shuffle-looks")?.addEventListener("click", () => dress(occasion, notes, true));
+    renderLooks(data.outfits, occasion);
   } catch (err) {
     if (run !== dressing) return;
     status.innerHTML = "";
@@ -183,10 +191,10 @@ function emptyState(ic, title, text, goTo, cta) {
     ${goTo ? `<button class="button primary" data-go="${goTo}">${cta} ${icon("arrow-right")}</button>` : ""}</div>`;
 }
 
-const photo = (i, label = "") => `<figure class="item-art photo ${tint(i.id)}">
+const photo = (i, label = "") => `<figure class="item-art photo ${tint(i.id)}" data-inspect="${i.id}">
   <img src="${i.image_url}" alt="${esc(i.tags.description)}" loading="lazy">${label ? `<span>${label}</span>` : ""}</figure>`;
 
-function renderLooks(outfits) {
+function renderLooks(outfits, occasion = "") {
   const looks = $("#looks");
   if (!outfits.length) {
     looks.innerHTML = emptyState("search", "Nothing quite fits.", "Try another occasion, or add a few more pieces.", "add", "Add clothes");
@@ -195,13 +203,18 @@ function renderLooks(outfits) {
   looks.innerHTML = outfits.map((o, n) => {
     const items = [...o.items].sort(byCategory);
     const warm = Math.round(items.reduce((s, i) => s + i.tags.warmth, 0) / items.length);
-    return `<article class="look">
+    return `<article class="look" data-look-idx="${n}">
       <div class="product-image">
         <span class="product-badge">Look 0${n + 1}</span>
         <div class="collage n${Math.min(items.length, 6)}">${items.map((i) => photo(i)).join("")}</div>
       </div>
       <div class="product-meta"><span>${plural(items.length, "piece")}</span>${dial(warm, "Warmth")}</div>
       <h2>${items.slice(0, 3).map((i) => esc(i.tags.subcategory)).join(", ")}${items.length > 3 ? " …" : ""}</h2>
+      ${o.note ? `<p>${esc(o.note)}</p>` : ""}
+      <div class="look-actions">
+        <button class="add-button" data-wear="${n}" type="button">${icon("check")} Wear today</button>
+        <button class="add-button" data-fav="${n}" data-occ="${esc(occasion)}" type="button">${icon("heart")} Save</button>
+      </div>
     </article>`;
   }).join("");
 
@@ -215,6 +228,78 @@ function renderLooks(outfits) {
   };
   icons();
 }
+
+async function loadFavorites() {
+  try {
+    const favs = await api("/api/favorites");
+    const sec = $("#favorites-section"), box = $("#favorites");
+    sec.classList.toggle("hidden", !favs.length);
+    if (!favs.length) { box.innerHTML = ""; return; }
+    box.innerHTML = favs.map((f) => {
+      const items = [...f.items].sort(byCategory);
+      const warm = Math.round(items.reduce((s, i) => s + i.tags.warmth, 0) / items.length);
+      return `<article class="look">
+        <div class="product-image">
+          ${f.occasion ? `<span class="product-badge">${esc(f.occasion)}</span>` : ""}
+          <div class="collage n${Math.min(items.length, 6)}">${items.map((i) => photo(i)).join("")}</div>
+        </div>
+        <div class="product-meta"><span>${plural(items.length, "piece")}</span>${dial(warm, "Warmth")}</div>
+        <h2>${items.slice(0, 3).map((i) => esc(i.tags.subcategory)).join(", ")}${items.length > 3 ? " …" : ""}</h2>
+        ${f.note ? `<p>${esc(f.note)}</p>` : ""}
+        <div class="look-actions">
+          <button class="add-button" data-unfav="${f.id}" type="button">${icon("trash-2")} Remove</button>
+        </div>
+      </article>`;
+    }).join("");
+    icons();
+  } catch {}
+}
+
+document.addEventListener("click", async (e) => {
+  const wearBtn = e.target.closest("[data-wear]");
+  if (wearBtn) {
+    const o = lastOutfits[+wearBtn.dataset.wear];
+    if (!o) return;
+    try {
+      await api("/api/wear", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_ids: o.items.map((i) => i.id) }),
+      });
+      toast("Logged for today. We'll mix things up next time.");
+    } catch (err) { toast(err.message, true); }
+    return;
+  }
+  const favBtn = e.target.closest("[data-fav]");
+  if (favBtn) {
+    const o = lastOutfits[+favBtn.dataset.fav];
+    if (!o) return;
+    try {
+      await api("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_ids: o.items.map((i) => i.id), occasion: favBtn.dataset.occ || "", note: o.note || "" }),
+      });
+      toast("Saved to favorites.");
+      loadFavorites();
+    } catch (err) { toast(err.message, true); }
+    return;
+  }
+  const unfavBtn = e.target.closest("[data-unfav]");
+  if (unfavBtn) {
+    try {
+      await api(`/api/favorites/${unfavBtn.dataset.unfav}`, { method: "DELETE" });
+      toast("Removed from favorites.");
+      loadFavorites();
+    } catch (err) { toast(err.message, true); }
+    return;
+  }
+  const inspect = e.target.closest(".look [data-inspect]");
+  if (inspect) {
+    const item = closet.find((i) => i.id == inspect.dataset.inspect);
+    if (item) openDrawer(item);
+  }
+});
 
 /* ---------- closet ---------- */
 let closet = [];
@@ -257,7 +342,8 @@ async function loadCloset() {
 }
 
 function matches(i) {
-  if (filter !== "all" && i.tags.category !== filter) return false;
+  if (filter === "laundry") { if (!i.in_laundry) return false; }
+  else if (filter !== "all" && i.tags.category !== filter) return false;
   if (!query) return true;
   const t = i.tags;
   return [t.subcategory, t.category, t.material, t.pattern, t.description, ...t.colors].join(" ").toLowerCase().includes(query);
@@ -266,10 +352,14 @@ function matches(i) {
 function renderCloset() {
   setCounts();
   const counts = closet.reduce((m, i) => ((m[i.tags.category] = (m[i.tags.category] || 0) + 1), m), {});
-  const cats = ["all", ...CAT_ORDER.filter((c) => counts[c])];
+  const laundryCount = closet.filter((i) => i.in_laundry).length;
+  const cats = ["all", ...CAT_ORDER.filter((c) => counts[c]), ...(laundryCount ? ["laundry"] : [])];
   if (!cats.includes(filter)) filter = "all";
-  $("#filters").innerHTML = cats.map((c) =>
-    `<button class="${c === filter ? "selected" : ""}" data-filter="${c}">${c === "all" ? "Everything" : c}<span>${c === "all" ? closet.length : counts[c]}</span></button>`).join("");
+  $("#filters").innerHTML = cats.map((c) => {
+    const label = c === "all" ? "Everything" : c === "laundry" ? "In laundry" : c;
+    const count = c === "all" ? closet.length : c === "laundry" ? laundryCount : counts[c];
+    return `<button class="${c === filter ? "selected" : ""}" data-filter="${c}">${label}<span>${count}</span></button>`;
+  }).join("");
   $(".shop-tools").classList.toggle("hidden", !closet.length);
   $("#stats").classList.toggle("hidden", !closet.length);
 
@@ -280,8 +370,11 @@ function renderCloset() {
     : !shown.length
       ? emptyState("search", "No pieces match.", "Try another color, fabric or category.")
       : shown.map((i) => `
-        <article class="product-card">
-          <div class="product-image"><span class="product-badge">${esc(i.tags.category)}</span>${photo(i)}</div>
+        <article class="product-card${i.in_laundry ? " laundry" : ""}">
+          <div class="product-image">
+            <span class="product-badge">${esc(i.tags.category)}${i.in_laundry ? " · laundry" : ""}</span>
+            ${photo(i)}
+          </div>
           <div class="product-meta"><span>${esc(i.tags.material)} · ${esc(i.tags.pattern)}</span>${dial(i.tags.warmth, "Warmth")}</div>
           <h2>${esc(i.tags.subcategory)}</h2>
           <p>${esc(i.tags.description)}</p>
@@ -304,6 +397,7 @@ document.addEventListener("click", (e) => {
 /* ---------- refine drawer (cart-panel) ---------- */
 const WARMTH = ["", "Very light", "Light", "Medium", "Warm", "Heavy"];
 const FORMALITY = ["", "Lounge", "Casual", "Smart casual", "Dressy", "Black tie"];
+const SEASONS = ["spring", "summer", "fall", "winter"];
 let lastFocus = null;
 
 function openDrawer(item) {
@@ -317,6 +411,12 @@ function openDrawer(item) {
       <button class="icon-button" data-close aria-label="Close">${icon("x")}</button>
     </div>
     ${photo(item, "From your photo")}
+    <div class="photo-actions">
+      <button class="add-button" id="replace-photo-btn" type="button">${icon("camera")} Replace photo</button>
+      <input id="replace-photo-input" type="file" accept="image/*" hidden>
+      ${item.has_original ? `<button class="add-button" id="revert-bg-btn" type="button">${icon("undo-2")} Undo background removal</button>` : ""}
+      <button class="add-button${item.in_laundry ? " active" : ""}" id="laundry-btn" type="button">${icon("shirt")} ${item.in_laundry ? "In laundry" : "Mark in laundry"}</button>
+    </div>
     <div class="review-note">${icon("sparkles")}<span>Tagged by Claude. Fix anything that looks off.</span></div>
     <form class="login-form" id="edit-form">
       <div class="field-grid">
@@ -327,6 +427,13 @@ function openDrawer(item) {
       <div class="field-grid">
         <label>Pattern <input name="pattern" value="${esc(t.pattern)}" maxlength="40"></label>
         <label>Material <input name="material" value="${esc(t.material)}" maxlength="40"></label>
+      </div>
+      <label>Description <input name="description" value="${esc(t.description)}" maxlength="200"></label>
+      <div class="season-field">
+        <span>Seasons</span>
+        <div class="season-pills">
+          ${SEASONS.map((s) => `<label class="season-pill"><input type="checkbox" name="seasons" value="${s}" ${t.seasons.includes(s) ? "checked" : ""}><span>${cap(s)}</span></label>`).join("")}
+        </div>
       </div>
       <label><span>Warmth · <b data-out="warmth">${WARMTH[t.warmth]}</b></span><input name="warmth" type="range" min="1" max="5" value="${t.warmth}"></label>
       <label><span>Formality · <b data-out="formality">${FORMALITY[t.formality]}</b></span><input name="formality" type="range" min="1" max="5" value="${t.formality}"></label>
@@ -345,6 +452,7 @@ function openDrawer(item) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(form);
+    const seasons = f.getAll("seasons");
     try {
       await api(`/api/items/${item.id}`, {
         method: "PATCH",
@@ -354,6 +462,8 @@ function openDrawer(item) {
           category: f.get("category"), subcategory: f.get("subcategory").trim(),
           colors: f.get("colors").split(",").map((s) => s.trim()).filter(Boolean),
           pattern: f.get("pattern").trim(), material: f.get("material").trim(),
+          description: f.get("description").trim() || t.description,
+          seasons: seasons.length ? seasons : t.seasons,
           warmth: +f.get("warmth"), formality: +f.get("formality"),
         }),
       });
@@ -363,6 +473,42 @@ function openDrawer(item) {
       watchLibrary();
     } catch (err) { toast(err.message, true); }
   };
+  $("#laundry-btn", d).onclick = async () => {
+    try {
+      const updated = await api(`/api/items/${item.id}/laundry`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ in_laundry: !item.in_laundry }),
+      });
+      closet = closet.map((c) => (c.id === updated.id ? updated : c));
+      toast(updated.in_laundry ? "Marked in laundry." : "Back in rotation.");
+      openDrawer(updated);
+      renderCloset();
+    } catch (err) { toast(err.message, true); }
+  };
+  $("#replace-photo-btn", d).onclick = () => $("#replace-photo-input", d).click();
+  $("#replace-photo-input", d).onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const updated = await api(`/api/items/${item.id}/photo`, { method: "POST", body: fd });
+      closet = closet.map((c) => (c.id === updated.id ? updated : c));
+      toast("Photo updated.");
+      openDrawer(updated);
+      renderCloset();
+    } catch (err) { toast(err.message, true); }
+  };
+  $("#revert-bg-btn", d)?.addEventListener("click", async () => {
+    try {
+      const updated = await api(`/api/items/${item.id}/revert-bg`, { method: "POST" });
+      closet = closet.map((c) => (c.id === updated.id ? updated : c));
+      toast("Restored original photo.");
+      openDrawer(updated);
+      renderCloset();
+    } catch (err) { toast(err.message, true); }
+  });
   $("[data-remove]", d).onclick = async () => {
     if (!confirm(`Remove ${t.subcategory} from your closet?`)) return;
     try {
@@ -494,4 +640,5 @@ async function watchLibrary() {
 /* ---------- boot ---------- */
 icons();
 watchLibrary();
+loadFavorites();
 api("/api/items").then((items) => { closet = items; setCounts(); }).catch(() => {});

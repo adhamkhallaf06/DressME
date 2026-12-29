@@ -36,16 +36,41 @@ class ClothingItem(BaseModel):
     id: int
     image_url: str
     tags: ItemTags
+    in_laundry: bool = False
+    has_original: bool = False
+
+
+class LaundryUpdate(BaseModel):
+    in_laundry: bool
 
 
 class OutfitRequest(BaseModel):
     occasion: str
     city: str | None = None
     notes: str | None = None
+    refresh: bool = False
 
 
 class OutfitSuggestion(BaseModel):
     item_ids: list[int] = Field(description="IDs of closet items in this outfit")
+    note: str = Field(default="", description="One short sentence on why this outfit works")
+
+
+class FavoriteRequest(BaseModel):
+    item_ids: list[int]
+    occasion: str = ""
+    note: str = ""
+
+
+class FavoriteOutfit(BaseModel):
+    id: int
+    items: list[ClothingItem]
+    occasion: str = ""
+    note: str = ""
+
+
+class WearRequest(BaseModel):
+    item_ids: list[int]
 
 
 class OutfitPlan(BaseModel):

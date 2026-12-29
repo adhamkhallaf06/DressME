@@ -51,6 +51,16 @@ def _rembg_session():
     return _session
 
 
+def warmup() -> None:
+    """Preload the background-removal model so the first upload doesn't stall."""
+    if not config.REMOVE_BG:
+        return
+    try:
+        _rembg_session()
+    except Exception:
+        log.exception("Background-removal warmup failed")
+
+
 def _cutout(img: Image.Image) -> Image.Image:
     """Return the piece as RGBA with a transparent background."""
     from rembg import remove as rembg_remove
@@ -89,11 +99,37 @@ def white_background(jpeg: bytes) -> bytes:
 
 # --- storage -----------------------------------------------------------------
 
+def _originals_dir():
+    d = config.DATA_DIR / "originals"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def save(jpeg: bytes) -> str:
     filename = f"{uuid.uuid4().hex}.jpg"
     (config.UPLOAD_DIR / filename).write_bytes(jpeg)
     return filename
 
 
+def save_with_original(normalized: bytes, cleaned: bytes) -> tuple[str, bool]:
+    """Save the display image and keep the normalized original if background removal changed it."""
+    filename = save(cleaned)
+    has_orig = cleaned != normalized
+    if has_orig:
+        (_originals_dir() / filename).write_bytes(normalized)
+    return filename, has_orig
+
+
+def revert_to_original(old_filename: str) -> str | None:
+    """Restore the pre-cutout photo under a fresh filename; returns None if no original exists."""
+    orig_path = _originals_dir() / old_filename
+    if not orig_path.exists():
+        return None
+    new_filename = save(orig_path.read_bytes())
+    remove(old_filename)
+    return new_filename
+
+
 def remove(filename: str) -> None:
     (config.UPLOAD_DIR / filename).unlink(missing_ok=True)
+    (config.DATA_DIR / "originals" / filename).unlink(missing_ok=True)

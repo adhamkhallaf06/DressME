@@ -162,3 +162,71 @@ def test_white_background_off(monkeypatch):
     monkeypatch.setattr(config, "REMOVE_BG", False)
     jpeg = images.normalize(make_jpeg())
     assert images.white_background(jpeg) == jpeg
+
+
+def test_laundry_excludes_item_from_outfits(monkeypatch):
+    top = db.add_item("a.jpg", tags())
+    bottom = db.add_item("b.jpg", tags("bottom", "jeans"))
+    r = client.patch(f"/api/items/{top.id}/laundry", json={"in_laundry": True})
+    assert r.status_code == 200
+    assert r.json()["in_laundry"] is True
+    # Only 1 available item left -> 400
+    assert client.post("/api/outfits", json={"occasion": "work"}).status_code == 400
+
+
+def test_favorites_and_wear_roundtrip(monkeypatch):
+    top = db.add_item("a.jpg", tags())
+    bottom = db.add_item("b.jpg", tags("bottom", "jeans"))
+    r = client.post("/api/favorites", json={"item_ids": [top.id, bottom.id], "occasion": "work", "note": "sharp"})
+    assert r.status_code == 200
+    fav_id = r.json()["id"]
+    favs = client.get("/api/favorites").json()
+    assert len(favs) == 1 and favs[0]["note"] == "sharp"
+    assert client.delete(f"/api/favorites/{fav_id}").status_code == 200
+    assert client.get("/api/favorites").json() == []
+
+    assert client.post("/api/wear", json={"item_ids": [top.id, bottom.id]}).status_code == 200
+    assert db.recent_wears() == [[top.id, bottom.id]]
+
+
+def test_refresh_bypasses_saved_outfits(monkeypatch):
+    top = db.add_item("a.jpg", tags())
+    bottom = db.add_item("b.jpg", tags("bottom", "jeans"))
+    db.replace_outfits([("cold", "work", False, [top.id, bottom.id])])
+    fake_w = Weather(city="Dallas, US", unit="°F", current=45, feels_like=45, high=50, low=40,
+                     rain_chance=10, wind=5, summary="clear")
+    monkeypatch.setattr(weather, "get_weather", lambda city: fake_w)
+    monkeypatch.setattr(ai, "_parse", lambda *a, **k: OutfitPlan(
+        outfits=[OutfitSuggestion(item_ids=[bottom.id, top.id], note="Fresh pick")]
+    ))
+    r = client.post("/api/outfits", json={"occasion": "work", "city": "Dallas", "refresh": True})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["source"] == "live"
+    assert body["outfits"][0]["note"] == "Fresh pick"
+
+
+def test_revert_bg_and_replace_photo(monkeypatch):
+    monkeypatch.setattr(ai, "tag_item", lambda jpeg: tags())
+    norm = images.normalize(make_jpeg())
+    monkeypatch.setattr(images, "white_background", lambda raw: b"cleaned-" + raw[:10])
+    r = client.post("/api/items", files=[("files", ("shirt.png", make_jpeg(), "image/png"))])
+    assert r.status_code == 200
+    item = r.json()["added"][0]
+    assert item["has_original"] is True
+
+    rev = client.post(f"/api/items/{item['id']}/revert-bg")
+    assert rev.status_code == 200
+    assert rev.json()["has_original"] is False
+    assert rev.json()["image_url"] != item["image_url"]
+
+    rep = client.post(f"/api/items/{item['id']}/photo", files={"file": ("new.png", make_jpeg(), "image/png")})
+    assert rep.status_code == 200
+    assert rep.json()["image_url"] != rev.json()["image_url"]
+
+
+def test_export_backup():
+    db.add_item("a.jpg", tags())
+    r = client.get("/api/export")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
