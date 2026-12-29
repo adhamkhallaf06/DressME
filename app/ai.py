@@ -56,11 +56,34 @@ def _parse(output_format, effort: str, max_tokens: int, system: str, content):
     return response.parsed_output
 
 
-TAG_SYSTEM = (
-    "You catalog clothing for a personal wardrobe app. Look at the photo and describe the "
-    "single main clothing item in it. Be accurate about colors and be practical about "
-    "warmth (1-5) and formality (1-5)."
-)
+TAG_SYSTEM = """You catalog clothing for a personal wardrobe app. Inspect the photo and tag the single main clothing item shown, ignoring hangers, mannequins, or background artifacts.
+
+Be precise and consistent—outfit recommendations depend directly on these tags:
+- category:
+  - "top": shirts, t-shirts, blouses, polos, sweaters, sweatshirts, hoodies
+  - "bottom": jeans, trousers, chinos, shorts, skirts, leggings, sweatpants
+  - "dress": dresses, jumpsuits, rompers (one-piece outfits)
+  - "outerwear": jackets, coats, blazers, parkas, trench coats, vests worn over tops
+  - "shoes": sneakers, boots, loafers, heels, sandals, dress shoes
+  - "accessory": bags, belts, hats, scarves, ties, jewelry, sunglasses
+- subcategory: specific, recognizable item name (e.g. "crewneck sweater", "chelsea boots", "chino shorts", "denim jacket").
+- colors: 1 to 3 dominant garment colors, most prominent first, using clear fashion names (e.g. "navy", "cream", "olive", "charcoal", "burgundy", "light wash").
+- pattern: primary visual pattern ("solid", "striped", "plaid", "floral", "graphic", "knit", "checkered", etc.).
+- material: best estimate of primary fabric or material ("cotton", "denim", "wool", "linen", "leather", "suede", "knit", "synthetic", etc.).
+- warmth (1-5):
+  1 = very light / hot weather (tanks, linen shirts, shorts, sandals)
+  2 = light / mild (t-shirts, light cotton shirts, chinos, everyday sneakers)
+  3 = medium / transitional (long sleeves, hoodies, jeans, light jackets, loafers)
+  4 = warm / cold weather (knit sweaters, wool coats, boots, fleece)
+  5 = heavy / freezing (down parkas, heavy winter coats, insulated boots)
+- formality (1-5):
+  1 = gym / lounge (athletic wear, sweatpants, running shoes)
+  2 = casual (t-shirts, jeans, hoodies, casual sneakers)
+  3 = smart casual (button-downs, polos, chinos, blazers, loafers, clean leather sneakers)
+  4 = dressy (dress shirts, tailored trousers, cocktail dresses, heels, dress shoes)
+  5 = formal / black tie (suits, tuxedos, evening gowns, formal footwear)
+- seasons: only the seasons where this item is comfortable to wear.
+- description: one concise sentence noting cut/fit and key details (collar, pockets, hardware, sole)."""
 
 
 def tag_item(jpeg: bytes) -> ItemTags:
@@ -86,13 +109,42 @@ def tag_item(jpeg: bytes) -> ItemTags:
     return tags
 
 
-OUTFIT_SYSTEM = (
-    "You are a practical personal stylist. Build outfits ONLY from the closet items given, "
-    "referenced by their id. Each outfit needs a full look: a top + bottom or a dress, plus "
-    "shoes and accessories if any are available; add outerwear when it's cold, windy or rainy, and "
-    "accessories when they help. Match warmth to the feels-like temperature and formality "
-    "to the occasion, and pick colors that go together. Never reuse the exact same outfit. "
-)
+_STYLING_PRINCIPLES = """You are an expert personal stylist with a strong grasp of color theory, layering, proportions, and practical dressing. Build outfits using ONLY the items in the provided closet inventory, referenced by their exact integer id.
+
+CLOSET & COMPOSITION RULES:
+- Never invent items or use IDs not present in the closet.
+- Every outfit must be a complete look: a top + bottom, or a dress.
+- Include appropriate footwear whenever shoes are available.
+- Add outerwear when temperature, wind, or rain warrants it; never combine redundant outerwear layers.
+- Include accessories only when they genuinely complement the look.
+
+STYLING & WEATHER PRINCIPLES:
+- Prioritize cohesive color palettes, complementary tones, and balanced proportions/silhouettes.
+- Balance statement pieces or bold patterns with understated staples; avoid clashing patterns.
+- Match formality across all pieces in the outfit to the occasion.
+- Adapt to the feels-like temperature, wind, and rain: breathable fabrics in heat, insulating layers in cold, and practical shoes + protective outerwear in rain or snow.
+
+DECISION PRIORITY:
+1. Closet availability and explicit constraints.
+2. Weather suitability and physical comfort.
+3. Occasion formality and activity appropriateness.
+4. Color harmony, proportion, and visual cohesion.
+5. Variety across the returned outfits."""
+
+SUGGEST_SYSTEM = f"""{_STYLING_PRINCIPLES}
+
+PERSONAL STYLING TASK:
+- Suggest 3 distinct, wearable outfits tailored to today's weather, occasion, and any user notes.
+- Never repeat an exact outfit from the provided recent wear history, and avoid near-identical looks that differ only by a minor accessory when better variety exists.
+- For each outfit, return its exact item_ids and a concise 1-sentence note explaining why the pieces work together for today's weather and occasion (including any quick styling tip like tucking or layering)."""
+
+LIBRARY_SYSTEM = f"""{_STYLING_PRINCIPLES}
+
+BULK LIBRARY TASK:
+- Generate up to 3 distinct, reliable outfits for every requested (temp_band x occasion x rainy) bucket.
+- Match each bucket's feels-like temperature band, occasion formality, and rainy condition (prefer water-resistant outerwear and practical shoes when rainy is true).
+- If the closet cannot form 3 distinct outfits for a bucket, return as many valid ones as it can.
+- Return only the exact item_ids for each outfit and leave note empty ("") to keep the bulk output compact."""
 
 
 def _closet_json(items: list[ClothingItem]) -> str:
@@ -135,7 +187,7 @@ def suggest_outfits(
         + "\nSuggest 3 different outfits."
     )
     plan: OutfitPlan = _parse(
-        OutfitPlan, effort="low", max_tokens=4000, system=OUTFIT_SYSTEM, content=prompt
+        OutfitPlan, effort="low", max_tokens=4000, system=SUGGEST_SYSTEM, content=prompt
     )
 
     valid = {i.id for i in items}
@@ -160,7 +212,7 @@ def generate_library(items: list[ClothingItem]) -> list[tuple[str, str, bool, li
         "If the closet can't make 3 distinct outfits for a bucket, return as many as it can."
     )
     library: OutfitLibrary = _parse(
-        OutfitLibrary, effort="medium", max_tokens=16000, system=OUTFIT_SYSTEM, content=prompt
+        OutfitLibrary, effort="medium", max_tokens=16000, system=LIBRARY_SYSTEM, content=prompt
     )
 
     valid = {i.id for i in items}

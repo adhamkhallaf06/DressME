@@ -36,7 +36,7 @@ function toast(msg, isError = false) {
 function go(view) {
   $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-  if (view === "closet") loadCloset();
+  if (view === "closet" || view === "extras") loadCloset();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 $$(".tab").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
@@ -324,6 +324,8 @@ const dial = (n, label) => `<span class="dial" title="${label} ${n} of 5" aria-l
 
 function setCounts() {
   $("#nav-count").textContent = closet.length || "";
+  const extrasCount = closet.filter((i) => i.tags.category === "shoes" || i.tags.category === "accessory").length;
+  $("#nav-extras-count").textContent = extrasCount || "";
   $("#stat-pieces").innerHTML = `${closet.length}<small> ${closet.length === 1 ? "piece" : "pieces"}</small>`;
   const warm = closet.filter((i) => i.tags.warmth >= 4).length;
   $("#stat-warm").innerHTML = `${warm}<small> ${warm === 1 ? "layer" : "layers"}</small>`;
@@ -338,15 +340,29 @@ async function refreshLookCount() {
 async function loadCloset() {
   try { closet = await api("/api/items"); } catch (e) { return toast(e.message, true); }
   renderCloset();
+  renderExtras();
   refreshLookCount();
 }
 
-function matches(i) {
-  if (filter === "laundry") { if (!i.in_laundry) return false; }
-  else if (filter !== "all" && i.tags.category !== filter) return false;
-  if (!query) return true;
+const renderProductCard = (i) => `
+  <article class="product-card${i.in_laundry ? " laundry" : ""}">
+    <div class="product-image">
+      <span class="product-badge">${esc(i.tags.category)}${i.in_laundry ? " · laundry" : ""}</span>
+      ${photo(i)}
+    </div>
+    <div class="product-meta"><span>${esc(i.tags.material)} · ${esc(i.tags.pattern)}</span>${dial(i.tags.warmth, "Warmth")}</div>
+    <h2>${esc(i.tags.subcategory)}</h2>
+    <p>${esc(i.tags.description)}</p>
+    <div class="product-buy">${swatches(i.tags.colors)}
+      <button class="add-button" data-edit="${i.id}">${icon("pencil")} Refine</button></div>
+  </article>`;
+
+function matches(i, activeFilter = filter, activeQuery = query) {
+  if (activeFilter === "laundry") { if (!i.in_laundry) return false; }
+  else if (activeFilter !== "all" && i.tags.category !== activeFilter) return false;
+  if (!activeQuery) return true;
   const t = i.tags;
-  return [t.subcategory, t.category, t.material, t.pattern, t.description, ...t.colors].join(" ").toLowerCase().includes(query);
+  return [t.subcategory, t.category, t.material, t.pattern, t.description, ...t.colors].join(" ").toLowerCase().includes(activeQuery);
 }
 
 function renderCloset() {
@@ -360,29 +376,57 @@ function renderCloset() {
     const count = c === "all" ? closet.length : c === "laundry" ? laundryCount : counts[c];
     return `<button class="${c === filter ? "selected" : ""}" data-filter="${c}">${label}<span>${count}</span></button>`;
   }).join("");
-  $(".shop-tools").classList.toggle("hidden", !closet.length);
+  $(".shop-tools", $("#view-closet")).classList.toggle("hidden", !closet.length);
   $("#stats").classList.toggle("hidden", !closet.length);
 
-  const shown = closet.filter(matches);
+  const shown = closet.filter((i) => matches(i, filter, query));
   $("#showing").textContent = closet.length ? `Showing ${plural(shown.length, "piece")}` : "";
   $("#closet").innerHTML = !closet.length
     ? emptyState("shirt", "Nothing here yet.", "A new wardrobe starts with a single photo.", "add", "Add clothes")
     : !shown.length
       ? emptyState("search", "No pieces match.", "Try another color, fabric or category.")
-      : shown.map((i) => `
-        <article class="product-card${i.in_laundry ? " laundry" : ""}">
-          <div class="product-image">
-            <span class="product-badge">${esc(i.tags.category)}${i.in_laundry ? " · laundry" : ""}</span>
-            ${photo(i)}
-          </div>
-          <div class="product-meta"><span>${esc(i.tags.material)} · ${esc(i.tags.pattern)}</span>${dial(i.tags.warmth, "Warmth")}</div>
-          <h2>${esc(i.tags.subcategory)}</h2>
-          <p>${esc(i.tags.description)}</p>
-          <div class="product-buy">${swatches(i.tags.colors)}
-            <button class="add-button" data-edit="${i.id}">${icon("pencil")} Refine</button></div>
-        </article>`).join("");
+      : shown.map(renderProductCard).join("");
   icons();
 }
+
+let extrasFilter = "all";
+let extrasQuery = "";
+
+function renderExtras() {
+  const extras = closet.filter((i) => i.tags.category === "shoes" || i.tags.category === "accessory");
+  const shoesCount = extras.filter((i) => i.tags.category === "shoes").length;
+  const accCount = extras.filter((i) => i.tags.category === "accessory").length;
+  const laundryCount = extras.filter((i) => i.in_laundry).length;
+
+  $("#stat-shoes").innerHTML = `${shoesCount}<small> ${shoesCount === 1 ? "pair" : "pairs"}</small>`;
+  $("#stat-acc").innerHTML = `${accCount}<small> ${accCount === 1 ? "piece" : "pieces"}</small>`;
+  $("#stat-extras-laundry").innerHTML = `${laundryCount}<small> ${laundryCount === 1 ? "item" : "items"}</small>`;
+
+  const cats = ["all", ...(shoesCount ? ["shoes"] : []), ...(accCount ? ["accessory"] : []), ...(laundryCount ? ["laundry"] : [])];
+  if (!cats.includes(extrasFilter)) extrasFilter = "all";
+  $("#extras-filters").innerHTML = cats.map((c) => {
+    const label = c === "all" ? "Everything" : c === "shoes" ? "Shoes" : c === "accessory" ? "Accessories" : "In laundry";
+    const count = c === "all" ? extras.length : c === "shoes" ? shoesCount : c === "accessory" ? accCount : laundryCount;
+    return `<button class="${c === extrasFilter ? "selected" : ""}" data-extras-filter="${c}">${label}<span>${count}</span></button>`;
+  }).join("");
+  $("#extras-tools").classList.toggle("hidden", !extras.length);
+  $("#extras-stats").classList.toggle("hidden", !extras.length);
+
+  const shown = extras.filter((i) => matches(i, extrasFilter, extrasQuery));
+  $("#extras-showing").textContent = extras.length ? `Showing ${plural(shown.length, "item")}` : "";
+  $("#extras-grid").innerHTML = !extras.length
+    ? emptyState("watch", "No shoes or accessories yet.", "Add sneakers, boots, bags, belts or jewelry to round out your looks.", "add", "Add pieces")
+    : !shown.length
+      ? emptyState("search", "Nothing matches.", "Try another color, material or filter.")
+      : shown.map(renderProductCard).join("");
+  icons();
+}
+
+$("#extras-filters").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-extras-filter]");
+  if (c) { extrasFilter = c.dataset.extrasFilter; renderExtras(); }
+});
+$("#extras-search").addEventListener("input", (e) => { extrasQuery = e.target.value.trim().toLowerCase(); renderExtras(); });
 
 $("#filters").addEventListener("click", (e) => {
   const c = e.target.closest("[data-filter]");
@@ -484,6 +528,7 @@ function openDrawer(item) {
       toast(updated.in_laundry ? "Marked in laundry." : "Back in rotation.");
       openDrawer(updated);
       renderCloset();
+      renderExtras();
     } catch (err) { toast(err.message, true); }
   };
   $("#replace-photo-btn", d).onclick = () => $("#replace-photo-input", d).click();
@@ -498,6 +543,7 @@ function openDrawer(item) {
       toast("Photo updated.");
       openDrawer(updated);
       renderCloset();
+      renderExtras();
     } catch (err) { toast(err.message, true); }
   };
   $("#revert-bg-btn", d)?.addEventListener("click", async () => {
@@ -507,6 +553,7 @@ function openDrawer(item) {
       toast("Restored original photo.");
       openDrawer(updated);
       renderCloset();
+      renderExtras();
     } catch (err) { toast(err.message, true); }
   });
   $("[data-remove]", d).onclick = async () => {

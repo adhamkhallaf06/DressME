@@ -29,6 +29,7 @@
         <nav class="side-nav" aria-label="Sections">
           <button class="tab active" data-view="today"><i data-lucide="sun"></i> Today's looks</button>
           <button class="tab" data-view="closet"><i data-lucide="shirt"></i> Closet <b class="nav-count" id="nav-count"></b></button>
+          <button class="tab" data-view="extras"><i data-lucide="watch"></i> Shoes &amp; Accessories <b class="nav-count" id="nav-extras-count"></b></button>
           <button class="tab" data-view="add"><i data-lucide="camera"></i> Add clothes</button>
         </nav>
         <div class="side-bottom">
@@ -139,6 +140,35 @@
           <div id="closet" class="product-grid"></div>
         </section>
 
+        <!-- SHOES & ACCESSORIES -->
+        <section id="view-extras" class="view" aria-labelledby="extras-title">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">FINISHING TOUCHES</span>
+              <h1 id="extras-title">Shoes &amp; <em>accessories.</em></h1>
+              <p>Footwear, bags, belts, hats and jewelry that complete every look.</p>
+            </div>
+            <button class="button primary" data-go="add"><i data-lucide="plus"></i> Add pieces</button>
+          </div>
+
+          <div class="stats" id="extras-stats">
+            <div><span>Shoes</span><strong id="stat-shoes">0<small> pairs</small></strong></div>
+            <div><span>Accessories</span><strong id="stat-acc">0<small> pieces</small></strong></div>
+            <div><span>In laundry</span><strong id="stat-extras-laundry">0<small> items</small></strong></div>
+          </div>
+
+          <div class="shop-tools" id="extras-tools">
+            <div class="categories" id="extras-filters"></div>
+            <label class="search-box">
+              <i data-lucide="search"></i>
+              <span class="sr-only">Search shoes and accessories</span>
+              <input id="extras-search" type="search" placeholder="Search shoes, bags, belts, colors">
+            </label>
+          </div>
+          <div class="shop-subhead"><span id="extras-showing"></span></div>
+          <div id="extras-grid" class="product-grid"></div>
+        </section>
+
         <!-- ADD -->
         <section id="view-add" class="view" aria-labelledby="add-title">
           <div class="section-heading">
@@ -185,8 +215,9 @@
 
     <nav class="bottom-nav" aria-label="Sections">
       <button class="tab active" data-view="today"><i data-lucide="sun"></i><span>Today</span></button>
-      <button class="tab scan" data-view="add" aria-label="Add clothes"><i data-lucide="camera"></i></button>
       <button class="tab" data-view="closet"><i data-lucide="shirt"></i><span>Closet</span></button>
+      <button class="tab scan" data-view="add" aria-label="Add clothes"><i data-lucide="camera"></i></button>
+      <button class="tab" data-view="extras"><i data-lucide="watch"></i><span>Shoes &amp; Acc.</span></button>
     </nav>
   </main>
 
